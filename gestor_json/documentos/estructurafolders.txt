@@ -1,0 +1,7 @@
+gestor_json/
+├─ __init__.py
+├─ gestor_archivo.py
+├─ repositorio_json.py
+├─ factory.py
+├─ metadata.py
+└─ di.py

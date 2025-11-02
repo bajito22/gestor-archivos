@@ -1,0 +1,114 @@
+@startuml
+title gestor_json — clases y relaciones
+
+skinparam dpi 150
+skinparam Shadowing false
+skinparam classAttributeIconSize 0
+skinparam ClassFontSize 11
+skinparam ArrowFontSize 10
+skinparam PackageFontSize 12
+
+package "gestor_json" {
+
+  class GestorArchivoJSON <<modulo>> {
+    - ruta: str
+    --
+    + __init__(ruta: str)
+    + existe() : bool
+    + leer() : Dict[str, Any]
+    + guardar(contenido: Dict[str, Any]) : None
+  }
+  note right of GestorArchivoJSON
+    **gestor_archivo.py**
+    - Encapsula acceso de bajo nivel.
+    - Verifica existencia de archivo JSON.
+    - Lectura y escritura seguras.
+    - Solo conoce ruta y contenido bruto.
+  end note
+
+  class RepositorioJSON <<modulo>> {
+    - gestor: GestorArchivoJSON
+    - contenido: Dict[str, Any]
+    --
+    + __init__(gestor_archivo: GestorArchivoJSON, metadata_base: Dict[str, Any], crear_si_no_existe: bool = True)
+    --
+    + obtener_metadata() : Dict[str, Any]
+    + modificar_metadata(clave: str, valor: Any) : None
+    + actualizar_total_rows() : int
+    + agregar_fila(fila: List[Any], auto_guardar: bool = False) : None
+    + agregar_filas(filas: List[List[Any]], auto_guardar: bool = False) : None
+    + eliminar_fila_por_timestamp(timestamp: int, auto_guardar: bool = False) : bool
+    + obtener_data() : List[List[Any]]
+    + obtener_data_base() : List[List[Any]]
+    + obtener_fila_por_timestamp(timestamp: int) : Optional[List[Any]]
+    + obtener_columna(nombre_columna: str, limite: int = None, redondear: int = 2, strip_strings: bool = True) : List[Any]
+    + guardar() : None
+    --
+    {static} _normalizar(data: Dict[str, Any], meta_base: Dict[str, Any]) : Dict[str, Any]
+  }
+  note right of RepositorioJSON
+    **repositorio_json.py**
+    - Gestiona contenido estructurado:
+      • "metadata" (columns, last_update, total_rows).
+      • "data" (filas OHLCV).
+    - Opera sobre filas y columnas.
+    - Delegación de persistencia en GestorArchivoJSON.
+  end note
+
+  class RepositorioFactory <<modulo>> {
+    - base_dir: Path
+    - metadata_base: Dict[str, Any]
+    - crear_si_no_existe: bool
+    --
+    + __init__(base_dir: str, metadata_base: Dict[str, Any] = None, crear_si_no_existe: bool = True)
+    + repo(simbolo: str, timeframe: str) : RepositorioJSON
+    + gestor(simbolo: str, timeframe: str) : GestorArchivoJSON
+  }
+  note right of RepositorioFactory
+    **factory.py**
+    - Punto central de creación.
+    - Construye rutas (base_dir/simbolo/timeframe.json).
+    - Inyecta metadatos base (ohlcv_metadata).
+    - Retorna instancias listas de RepositorioJSON o GestorArchivoJSON.
+  end note
+
+  class Provider <<singleton>> {
+    {static} - _lock: RLock
+    {static} - _factory: Optional<RepositorioFactory>
+    {static} - _base_dir: Optional[str]
+    {static} - _metadata: Dict[str, Any]
+    {static} - _crear_si_no_existe: bool
+    --
+    {static} + init(base_dir: str, metadata: Dict[str, Any] = None, crear_si_no_existe: bool = True, force: bool = False) : None
+    {static} + is_initialized() : bool
+    {static} + factory() : RepositorioFactory
+    {static} + repo(simbolo: str, timeframe: str) : RepositorioJSON
+    {static} + reset() : None
+  }
+  note right of Provider
+    **di.py**
+    - Contenedor de dependencias (DI).
+    - Garantiza singleton thread-safe de RepositorioFactory.
+    - API estática: init(), factory(), repo(), reset().
+    - Usado por capas superiores (ej. main.py).
+  end note
+
+  class ohlcv_metadata <<value-object>> {
+    .. dict base con columnas, intervalo_ms, last_update, total_rows ..
+  }
+  note right of ohlcv_metadata
+    **metadata.py**
+    - Diccionario con metadatos por defecto.
+    - Base para inicializar cualquier repositorio.
+    - Copiado por Factory y Provider.
+  end note
+}
+
+' Relaciones
+RepositorioJSON *-- GestorArchivoJSON : «usa/compone»
+RepositorioFactory --> RepositorioJSON : «crea»
+RepositorioFactory --> GestorArchivoJSON : «crea»
+RepositorioFactory ..> ohlcv_metadata : «usa/copia»
+Provider --> RepositorioFactory : «mantiene singleton»
+Provider --> RepositorioJSON : «repo()»
+@enduml

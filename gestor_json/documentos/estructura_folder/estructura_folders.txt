@@ -1,0 +1,15 @@
+gestor_json/
+├── __pycache__/
+├── acceso_datos/
+│   └── cache/
+│       └── documentos/
+├── __init__.py
+├── .env
+├── config.py
+├── di.py
+├── factory.py
+├── gestor_archivo_dummy.py
+├── gestor_archivo.py
+├── main.py
+├── metadata.py
+└── repositorio_json.py
